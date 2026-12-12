@@ -51,7 +51,28 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
             <DemoRoleBar />
-            <Toaster position="top-right" richColors />
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                unstyled: true,
+                classNames: {
+                  toast:
+                    "batife-toast w-full max-w-sm flex items-start gap-3 rounded-2xl border border-border bg-card/95 backdrop-blur-md px-4 py-3.5 text-foreground shadow-soft border-l-4 border-l-primary",
+                  title: "font-display font-bold text-xs text-foreground leading-snug",
+                  description:
+                    "font-handwritten text-base text-muted-foreground leading-snug mt-0.5",
+                  success: "!border-l-accent",
+                  error: "!border-l-destructive",
+                  warning: "!border-l-gold",
+                  info: "!border-l-primary",
+                  icon: "mt-0.5 text-primary shrink-0",
+                  actionButton:
+                    "rounded-xl bg-primary text-primary-foreground px-3 py-1.5 text-xs font-display font-semibold",
+                  closeButton:
+                    "rounded-full bg-secondary text-muted-foreground hover:text-foreground",
+                },
+              }}
+            />
           </BrowserRouter>
         </CartProvider>
       </DataProvider>

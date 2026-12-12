@@ -8,22 +8,42 @@ import {
   Truck,
   Menu as MenuIcon,
   X,
+  ClipboardList,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export function Navbar() {
   const { totalItems } = useCart();
-  const { user, isAdmin, isDriver, signOut } = useAuth();
+  const { user, roles, isAdmin, isDriver, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement | null>(null);
 
   const isActive = (path: string) => location.pathname === path;
 
+  useEffect(() => {
+    setAccountOpen(false);
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const handleSignOut = async () => {
+    setAccountOpen(false);
     await signOut();
     navigate("/");
   };
@@ -101,15 +121,93 @@ export function Navbar() {
           </Button>
 
           {user ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleSignOut}
-              className="hidden sm:inline-flex gap-1.5"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </Button>
+            <div className="relative" ref={accountRef}>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setAccountOpen((o) => !o)}
+                aria-label="My Account"
+                title="My Account"
+                className={`rounded-xl transition-colors ${
+                  accountOpen
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "hover:border-primary/60"
+                }`}
+              >
+                <User className="w-5 h-5" />
+              </Button>
+
+              {accountOpen && (
+                <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-border bg-card p-3 shadow-xl z-50 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-2.5 py-2 border-b border-border/70 space-y-1">
+                    <p className="font-display font-bold text-xs truncate">
+                      {user.fullName}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {user.email}
+                    </p>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {roles.map((r) => (
+                        <Badge
+                          key={r}
+                          variant={
+                            r === "admin"
+                              ? "default"
+                              : r === "driver"
+                              ? "accent"
+                              : "secondary"
+                          }
+                          className="text-[10px] capitalize"
+                        >
+                          {r}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Link
+                      to="/orders"
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold hover:bg-secondary transition-colors"
+                    >
+                      <ClipboardList className="w-4 h-4 text-primary" />
+                      My Orders
+                    </Link>
+
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold hover:bg-secondary transition-colors"
+                      >
+                        <Shield className="w-4 h-4 text-primary" />
+                        Admin Dashboard
+                      </Link>
+                    )}
+
+                    {isDriver && (
+                      <Link
+                        to="/driver"
+                        className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold hover:bg-secondary transition-colors"
+                      >
+                        <Truck className="w-4 h-4 text-accent" />
+                        Driver Dashboard
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="pt-1.5 border-t border-border/70">
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <Button
               size="sm"
@@ -164,20 +262,8 @@ export function Navbar() {
               </Link>
             )}
           </div>
-          <div className="pt-2 border-t border-border/50">
-            {user ? (
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  setMobileOpen(false);
-                  void handleSignOut();
-                }}
-              >
-                <LogOut className="w-4 h-4" />
-                Sign Out ({user.fullName})
-              </Button>
-            ) : (
+          {!user && (
+            <div className="pt-2 border-t border-border/50">
               <Button
                 className="w-full"
                 onClick={() => {
@@ -187,8 +273,8 @@ export function Navbar() {
               >
                 Sign In
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </header>

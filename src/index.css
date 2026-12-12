@@ -116,4 +116,9 @@
   .link-underline[data-active="true"]::after {
     transform: scaleX(1);
   }
+
+  .batife-toast {
+    box-shadow: 0 12px 30px -8px hsl(18 76% 48% / 0.18),
+      0 4px 12px -4px hsl(0 0% 0% / 0.08);
+  }
 }
