@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { MapPin, Navigation, ExternalLink } from "lucide-react";
+import { MapPin, Navigation, ExternalLink, Info, X } from "lucide-react";
 import { KITCHEN_LOCATION } from "@/types";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,9 @@ interface LiveDeliveryMapProps {
   className?: string;
 }
 
+const ROUTE_SOURCE_ID = "delivery-route-source";
+const ROUTE_LAYER_ID = "delivery-route-layer";
+
 export function LiveDeliveryMap({
   customerLat,
   customerLng,
@@ -24,12 +27,16 @@ export function LiveDeliveryMap({
 }: LiveDeliveryMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
+  const driverMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const mapLoadedRef = useRef(false);
+
   const [token, setToken] = useState<string>(
     (import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN as string | undefined) ?? ""
   );
   const [driverPos, setDriverPos] = useState<{ lat: number; lng: number } | null>(
     null
   );
+  const [legendOpen, setLegendOpen] = useState(true);
 
   const destLat = customerLat ?? KITCHEN_LOCATION.lat + 0.006;
   const destLng = customerLng ?? KITCHEN_LOCATION.lng + 0.008;
@@ -59,9 +66,86 @@ export function LiveDeliveryMap({
     return () => navigator.geolocation.clearWatch(watchId);
   }, [variant]);
 
+  const drawRoute = async (
+    map: mapboxgl.Map,
+    accessToken: string,
+    currentDriver: { lat: number; lng: number } | null
+  ) => {
+    const waypoints: [number, number][] = currentDriver
+      ? [
+          [currentDriver.lng, currentDriver.lat],
+          [KITCHEN_LOCATION.lng, KITCHEN_LOCATION.lat],
+          [destLng, destLat],
+        ]
+      : [
+          [KITCHEN_LOCATION.lng, KITCHEN_LOCATION.lat],
+          [destLng, destLat],
+        ];
+
+    let geometry: { type: "LineString"; coordinates: number[][] } = {
+      type: "LineString",
+      coordinates: waypoints,
+    };
+    let isFallback = true;
+
+    try {
+      const coordStr = waypoints.map(([lng, lat]) => `${lng},${lat}`).join(";");
+      const res = await fetch(
+        `https://api.mapbox.com/directions/v5/mapbox/driving/${coordStr}?geometries=geojson&overview=full&access_token=${accessToken}`
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const routeGeom = json.routes?.[0]?.geometry as
+          | { type: "LineString"; coordinates: number[][] }
+          | undefined;
+        if (routeGeom?.coordinates?.length) {
+          geometry = routeGeom;
+          isFallback = false;
+        }
+      }
+    } catch {
+      // Fallback to direct polyline connecting all markers
+    }
+
+    if (!mapRef.current || !mapLoadedRef.current) return;
+
+    const feature = {
+      type: "Feature" as const,
+      properties: {},
+      geometry,
+    };
+
+    const existingSource = map.getSource(ROUTE_SOURCE_ID) as
+      | mapboxgl.GeoJSONSource
+      | undefined;
+
+    if (existingSource) {
+      existingSource.setData(feature);
+    } else {
+      map.addSource(ROUTE_SOURCE_ID, {
+        type: "geojson",
+        data: feature,
+      });
+      map.addLayer({
+        id: ROUTE_LAYER_ID,
+        type: "line",
+        source: ROUTE_SOURCE_ID,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#F97316",
+          "line-width": 4.5,
+          "line-opacity": 0.92,
+          ...(isFallback ? { "line-dasharray": [2, 1.5] } : {}),
+        },
+      });
+    }
+  };
+
+  // Initialize Mapbox map once per token/variant/destination
   useEffect(() => {
     if (!token || !containerRef.current) return;
     mapboxgl.accessToken = token;
+    mapLoadedRef.current = false;
 
     const map = new mapboxgl.Map({
       container: containerRef.current,
@@ -81,7 +165,7 @@ export function LiveDeliveryMap({
       .setLngLat([KITCHEN_LOCATION.lng, KITCHEN_LOCATION.lat])
       .setPopup(
         new mapboxgl.Popup().setHTML(
-          `<strong>🍳 ${KITCHEN_LOCATION.name}</strong><br/>${KITCHEN_LOCATION.address}`
+          `<strong>🍳 ${KITCHEN_LOCATION.name} (Pickup)</strong><br/>${KITCHEN_LOCATION.address}`
         )
       )
       .addTo(map);
@@ -91,57 +175,60 @@ export function LiveDeliveryMap({
       .setLngLat([destLng, destLat])
       .setPopup(
         new mapboxgl.Popup().setHTML(
-          `<strong>📍 Delivery</strong><br/>${customerAddress}`
+          `<strong>📍 Customer Delivery</strong><br/>${customerAddress}`
         )
       )
       .addTo(map);
 
-    // Driver GPS marker (#3B82F6)
-    if (driverPos) {
-      new mapboxgl.Marker({ color: "#3B82F6" })
+    const bounds = new mapboxgl.LngLatBounds()
+      .extend([KITCHEN_LOCATION.lng, KITCHEN_LOCATION.lat])
+      .extend([destLng, destLat]);
+    map.fitBounds(bounds, { padding: 60, maxZoom: 15 });
+
+    map.on("load", () => {
+      mapLoadedRef.current = true;
+      void drawRoute(map, token, driverPos);
+    });
+
+    return () => {
+      mapLoadedRef.current = false;
+      driverMarkerRef.current?.remove();
+      driverMarkerRef.current = null;
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, variant, destLat, destLng, customerAddress]);
+
+  // Update Driver GPS marker & route smoothly without destroying map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !driverPos) return;
+
+    if (!driverMarkerRef.current) {
+      driverMarkerRef.current = new mapboxgl.Marker({ color: "#3B82F6" })
         .setLngLat([driverPos.lng, driverPos.lat])
-        .setPopup(new mapboxgl.Popup().setHTML("<strong>🚚 Rider</strong>"))
+        .setPopup(
+          new mapboxgl.Popup().setHTML("<strong>🚚 Driver (Your Location)</strong>")
+        )
         .addTo(map);
+    } else {
+      driverMarkerRef.current.setLngLat([driverPos.lng, driverPos.lat]);
     }
 
     const bounds = new mapboxgl.LngLatBounds()
       .extend([KITCHEN_LOCATION.lng, KITCHEN_LOCATION.lat])
-      .extend([destLng, destLat]);
-    if (driverPos) bounds.extend([driverPos.lng, driverPos.lat]);
+      .extend([destLng, destLat])
+      .extend([driverPos.lng, driverPos.lat]);
     map.fitBounds(bounds, { padding: 60, maxZoom: 15 });
 
-    map.on("load", async () => {
-      try {
-        const res = await fetch(
-          `https://api.mapbox.com/directions/v5/mapbox/driving/${KITCHEN_LOCATION.lng},${KITCHEN_LOCATION.lat};${destLng},${destLat}?geometries=geojson&access_token=${token}`
-        );
-        const json = await res.json();
-        const route = json.routes?.[0]?.geometry;
-        if (route && map.getSource("route") === undefined) {
-          map.addSource("route", {
-            type: "geojson",
-            data: { type: "Feature", properties: {}, geometry: route },
-          });
-          map.addLayer({
-            id: "route",
-            type: "line",
-            source: "route",
-            layout: { "line-join": "round", "line-cap": "round" },
-            paint: { "line-color": "#F97316", "line-width": 4 },
-          });
-        }
-      } catch {
-        // Ignore routing fallback errors
-      }
-    });
+    if (mapLoadedRef.current && token) {
+      void drawRoute(map, token, driverPos);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverPos]);
 
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, [token, variant, destLat, destLng, customerAddress, driverPos]);
-
-  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${KITCHEN_LOCATION.lat},${KITCHEN_LOCATION.lng}&destination=${destLat},${destLat ? destLng : KITCHEN_LOCATION.lng}`;
+  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${KITCHEN_LOCATION.lat},${KITCHEN_LOCATION.lng}&destination=${destLat},${destLng}`;
 
   if (!token) {
     return (
@@ -211,9 +298,65 @@ export function LiveDeliveryMap({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={`w-full rounded-2xl overflow-hidden border border-border ${className}`}
-    />
+    <div className={`relative w-full rounded-2xl overflow-hidden border border-border ${className}`}>
+      <div ref={containerRef} className="w-full h-full" />
+
+      {/* Marker Meaning Note / Legend Overlay */}
+      <div className="absolute left-3 top-3 z-10">
+        {legendOpen ? (
+          <div className="rounded-xl border border-border/80 bg-card/95 backdrop-blur-md p-3 shadow-lg text-foreground max-w-[220px] space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-display font-bold">
+                <Info className="w-3.5 h-3.5 text-primary" />
+                Map Markers
+              </span>
+              <button
+                type="button"
+                onClick={() => setLegendOpen(false)}
+                className="text-muted-foreground hover:text-foreground p-0.5 rounded"
+                aria-label="Hide marker legend"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#F97316] shrink-0 ring-2 ring-[#F97316]/30" />
+                <span>
+                  <strong>Orange:</strong> Kitchen Pickup
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E] shrink-0 ring-2 ring-[#22C55E]/30" />
+                <span>
+                  <strong>Green:</strong> Customer Delivery
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#3B82F6] shrink-0 ring-2 ring-[#3B82F6]/30" />
+                <span>
+                  <strong>Blue:</strong> Driver (Your GPS)
+                </span>
+              </div>
+              <div className="flex items-center gap-2 pt-1 border-t border-border/60">
+                <span className="h-0.5 w-4 bg-[#F97316] shrink-0 rounded" />
+                <span className="text-muted-foreground">Delivery route line</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setLegendOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-card/95 backdrop-blur-md px-2.5 py-1.5 text-[11px] font-semibold text-foreground shadow-md hover:border-primary/60 transition-colors"
+            title="Show map marker meanings"
+          >
+            <Info className="w-3.5 h-3.5 text-primary" />
+            Markers
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
