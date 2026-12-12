@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Clock, Minus, Plus, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Clock, ExternalLink, Minus, Plus, Sparkles } from "lucide-react";
 import type { MenuItem } from "@/types";
 import { formatNaira } from "@/lib/utils";
 import {
@@ -65,16 +66,26 @@ export function DishDetailModal({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground">
-              <Clock className="w-3.5 h-3.5 text-primary" />
-              {item.prep_time_minutes} min prep time
-            </span>
-            {item.tags.map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                {item.prep_time_minutes} min prep time
+              </span>
+              {item.tags.map((tag) => (
+                <Badge key={tag} variant="secondary">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+            <Link
+              to={`/menu/${item.id}`}
+              onClick={onClose}
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Full Page
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           <div className="space-y-2">

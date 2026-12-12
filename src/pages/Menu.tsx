@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Search, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { FoodCard } from "@/components/FoodCard";
@@ -7,11 +8,12 @@ import { DishDetailModal } from "@/components/DishDetailModal";
 import { Input } from "@/components/ui/input";
 import { useData } from "@/contexts/DataContext";
 import { useCart } from "@/contexts/CartContext";
+import { formatNaira } from "@/lib/utils";
 import type { MenuItem } from "@/types";
 
 export default function Menu() {
   const { categories, menuItems } = useData();
-  const { addItem } = useCart();
+  const { addItem, totalItems, total } = useCart();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
@@ -117,9 +119,27 @@ export default function Menu() {
         onClose={() => setSelectedItem(null)}
         onAddToCart={(item, qty, notes) => {
           addItem(item, qty, notes || undefined);
-          toast.success(`Added ${qty}× ${item.name} to cart`);
+          toast.success("Added to cart! 🛒", {
+            description: `${qty}× ${item.name} has been added to your cart.`,
+          });
         }}
       />
+
+      {/* Mobile Sticky View Cart Bar */}
+      {totalItems > 0 && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 md:hidden">
+          <Link
+            to="/cart"
+            className="flex items-center justify-between rounded-2xl bg-primary text-primary-foreground px-5 py-3.5 shadow-glow font-display font-bold text-sm"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4" />
+              View Cart ({totalItems})
+            </span>
+            <span>{formatNaira(total)}</span>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

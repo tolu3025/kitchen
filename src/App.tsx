@@ -16,6 +16,7 @@ function ScrollToTop() {
 
 import Home from "@/pages/Home";
 import Menu from "@/pages/Menu";
+import FoodDetail from "@/pages/FoodDetail";
 import Auth from "@/pages/Auth";
 import Cart from "@/pages/Cart";
 import Checkout from "@/pages/Checkout";
@@ -37,6 +38,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/menu" element={<Menu />} />
+              <Route path="/menu/:id" element={<FoodDetail />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
