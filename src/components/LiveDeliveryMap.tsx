@@ -82,30 +82,51 @@ export function LiveDeliveryMap({
           [destLng, destLat],
         ];
 
-    let geometry: { type: "LineString"; coordinates: number[][] } = {
-      type: "LineString",
-      coordinates: waypoints,
-    };
-    let isFallback = true;
-
-    try {
-      const coordStr = waypoints.map(([lng, lat]) => `${lng},${lat}`).join(";");
-      const res = await fetch(
-        `https://api.mapbox.com/directions/v5/mapbox/driving/${coordStr}?geometries=geojson&overview=full&access_token=${accessToken}`
-      );
-      if (res.ok) {
-        const json = await res.json();
-        const routeGeom = json.routes?.[0]?.geometry as
-          | { type: "LineString"; coordinates: number[][] }
-          | undefined;
-        if (routeGeom?.coordinates?.length) {
-          geometry = routeGeom;
-          isFallback = false;
+    const fetchLeg = async (
+      from: [number, number],
+      to: [number, number]
+    ): Promise<{ coords: number[][]; isRoad: boolean }> => {
+      try {
+        const res = await fetch(
+          `https://api.mapbox.com/directions/v5/mapbox/driving/${from[0]},${from[1]};${to[0]},${to[1]}?geometries=geojson&overview=full&access_token=${accessToken}`
+        );
+        if (res.ok) {
+          const json = await res.json();
+          const roadCoords = json.routes?.[0]?.geometry?.coordinates as
+            | number[][]
+            | undefined;
+          if (roadCoords && roadCoords.length > 0) {
+            // Anchor exact start & end marker coordinates so the line touches each pin
+            return {
+              coords: [from, ...roadCoords, to],
+              isRoad: true,
+            };
+          }
         }
+      } catch {
+        // Fallback to direct line between markers
       }
-    } catch {
-      // Fallback to direct polyline connecting all markers
+      return { coords: [from, to], isRoad: false };
+    };
+
+    const allCoords: number[][] = [];
+    let anyRoad = false;
+
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const leg = await fetchLeg(waypoints[i], waypoints[i + 1]);
+      if (leg.isRoad) anyRoad = true;
+      if (i > 0 && allCoords.length > 0) {
+        allCoords.push(...leg.coords.slice(1));
+      } else {
+        allCoords.push(...leg.coords);
+      }
     }
+
+    const geometry: { type: "LineString"; coordinates: number[][] } = {
+      type: "LineString",
+      coordinates: allCoords.length >= 2 ? allCoords : waypoints,
+    };
+    const isFallback = !anyRoad;
 
     if (!mapRef.current || !mapLoadedRef.current) return;
 
