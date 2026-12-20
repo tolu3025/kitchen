@@ -41,6 +41,7 @@ export default function App() {
               <Route path="/menu/:id" element={<FoodDetail />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/cart" element={<Cart />} />
+              <Route path="/plate" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/orders" element={<Orders />} />
               <Route path="/order-confirmation" element={<OrderConfirmation />} />

@@ -21,7 +21,7 @@ import type {
   OrderStatus,
   UserWithRoles,
 } from "@/types";
-import { DELIVERY_FEE } from "@/types";
+import { DELIVERY_FEE, formatPlateInstructions } from "@/types";
 
 interface CreateOrderPayload {
   customerId: string;
@@ -163,7 +163,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const createOrder = async (payload: CreateOrderPayload): Promise<Order> => {
     const subtotal = payload.items.reduce(
-      (sum, i) => sum + i.menuItem.price * i.quantity,
+      (sum, i) => sum + i.unitPlatePrice * i.plateCount,
       0
     );
     const total = subtotal + DELIVERY_FEE;
@@ -186,15 +186,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         customer_phone: payload.customerPhone,
         delivery_notes: payload.deliveryNotes,
         created_at: new Date().toISOString(),
-        order_items: payload.items.map((item, i) => ({
-          id: `oi-${Date.now()}-${i}`,
-          order_id: id,
-          menu_item_id: item.menuItem.id,
-          name: item.menuItem.name,
-          quantity: item.quantity,
-          unit_price: item.menuItem.price,
-          special_instructions: item.specialInstructions,
-        })),
+        order_items: payload.items.map((item, i) => {
+          const pLabel =
+            item.portionLabel ?? (item.portions === 1 ? "portion" : "portions");
+          return {
+            id: `oi-${Date.now()}-${i}`,
+            order_id: id,
+            menu_item_id: item.menuItem.id,
+            name: `${item.menuItem.name} (${item.portions} ${pLabel})`,
+            quantity: item.plateCount,
+            unit_price: item.unitPlatePrice,
+            special_instructions: formatPlateInstructions(item),
+          };
+        }),
       };
       const next = [order, ...orders];
       setOrders(next);
@@ -223,14 +227,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (error || !orderData) throw new Error(error?.message ?? "Order failed");
 
     await supabase.from("order_items").insert(
-      payload.items.map((i) => ({
-        order_id: orderData.id,
-        menu_item_id: i.menuItem.id,
-        name: i.menuItem.name,
-        quantity: i.quantity,
-        unit_price: i.menuItem.price,
-        special_instructions: i.specialInstructions,
-      }))
+      payload.items.map((i) => {
+        const pLabel =
+          i.portionLabel ?? (i.portions === 1 ? "portion" : "portions");
+        return {
+          order_id: orderData.id,
+          menu_item_id: i.menuItem.id,
+          name: `${i.menuItem.name} (${i.portions} ${pLabel})`,
+          quantity: i.plateCount,
+          unit_price: i.unitPlatePrice,
+          special_instructions: formatPlateInstructions(i),
+        };
+      })
     );
 
     await refreshOrders();

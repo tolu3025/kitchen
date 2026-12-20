@@ -166,14 +166,14 @@ export default function OrderConfirmation() {
               </h1>
               <p className="text-sm text-muted-foreground">
                 We couldn&apos;t verify your payment. You can retry payment from
-                your orders page or return to cart.
+                your orders page or return to your tray.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <Button className="flex-1" asChild>
                   <Link to="/orders">Go to My Orders</Link>
                 </Button>
                 <Button variant="outline" className="flex-1" asChild>
-                  <Link to="/cart">Back to Cart</Link>
+                  <Link to="/plate">Back to Tray</Link>
                 </Button>
               </div>
             </>

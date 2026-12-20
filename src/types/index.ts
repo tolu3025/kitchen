@@ -33,10 +33,91 @@ export interface MenuItem {
   created_at?: string;
 }
 
-export interface CartItem {
-  menuItem: MenuItem;
+export interface PlateOption {
+  id: string;
+  name: string;
+  price: number;
+  emoji: string;
+  description?: string;
+  included?: boolean;
+}
+
+export interface SelectedPlateOption {
+  id: string;
+  name: string;
+  price: number;
+  emoji: string;
   quantity: number;
+}
+
+export interface DishPlateConfig {
+  portionSingular: string; // e.g. "portion", "wrap", "pack", "bottle", "glass"
+  portionPlural: string; // e.g. "portions", "wraps", "packs", "bottles", "glasses"
+  portionPrompt: string; // e.g. "How many portions of rice?"
+  portionHelper: string; // e.g. "1 portion fills a standard plate base"
+  sidesTitle: string; // e.g. "Choose Side Dishes" or "Choose Your Swallow"
+  sidesSubtitle: string;
+  proteinsTitle: string; // e.g. "Add Proteins"
+  proteinsSubtitle: string;
+  plateUnitSingular: string; // e.g. "plate", "pack", "drink"
+  plateUnitPlural: string; // e.g. "plates", "packs", "drinks"
+  isDrink: boolean;
+  maxPortions: number;
+  sides: PlateOption[];
+  proteins: PlateOption[];
+}
+
+export interface CartItem {
+  id: string; // Unique plate entry id so multiple customized plates of the same dish stay separate
+  menuItem: MenuItem;
+  portions: number; // Main dish portions on one plate (e.g., 2 portions of Jollof Rice)
+  sides: SelectedPlateOption[];
+  proteins: SelectedPlateOption[];
+  plateCount: number; // Total identical plates ordered
+  quantity: number; // Mirrors plateCount for backwards compatibility
+  unitPlatePrice: number; // Price of 1 plate including portions + sides + proteins
+  isDrink?: boolean;
+  portionLabel?: string; // e.g. "portions" / "wraps"
   specialInstructions?: string;
+}
+
+export function calculatePlateUnitPrice(
+  basePrice: number,
+  portions: number,
+  sides: SelectedPlateOption[],
+  proteins: SelectedPlateOption[]
+): number {
+  const baseTotal = basePrice * portions;
+  const sidesTotal = sides.reduce((sum, s) => sum + s.price * s.quantity, 0);
+  const proteinsTotal = proteins.reduce(
+    (sum, p) => sum + p.price * p.quantity,
+    0
+  );
+  return baseTotal + sidesTotal + proteinsTotal;
+}
+
+export function formatPlateInstructions(item: CartItem): string {
+  const parts: string[] = [];
+  const pLabel = item.portionLabel ?? (item.portions === 1 ? "portion" : "portions");
+  parts.push(`Portions: ${item.portions} ${pLabel}`);
+  if (item.sides.length > 0) {
+    parts.push(
+      `Sides: ${item.sides
+        .map((s) => (s.quantity > 1 ? `${s.quantity}× ${s.name}` : s.name))
+        .join(", ")}`
+    );
+  }
+  if (item.proteins.length > 0) {
+    parts.push(
+      `Proteins: ${item.proteins
+        .map((p) => (p.quantity > 1 ? `${p.quantity}× ${p.name}` : p.name))
+        .join(", ")}`
+    );
+  }
+  if (item.specialInstructions?.trim()) {
+    parts.push(`Note: ${item.specialInstructions.trim()}`);
+  }
+  return parts.join(" | ");
 }
 
 export interface Profile {

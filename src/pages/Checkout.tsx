@@ -20,7 +20,8 @@ import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { formatNaira } from "@/lib/utils";
 
 export default function Checkout() {
-  const { items, subtotal, deliveryFee, total } = useCart();
+  const { items, totalPlates, totalPortions, subtotal, deliveryFee, total } =
+    useCart();
   const { user, isDemoMode } = useAuth();
   const { createOrder } = useData();
   const navigate = useNavigate();
@@ -37,7 +38,7 @@ export default function Checkout() {
 
   useEffect(() => {
     if (items.length === 0) {
-      navigate("/cart", { replace: true });
+      navigate("/plate", { replace: true });
     }
   }, [items.length, navigate]);
 
@@ -256,20 +257,58 @@ export default function Checkout() {
 
           {/* Order Summary */}
           <div className="rounded-3xl border border-border bg-card p-6 shadow-soft space-y-5 sticky top-24">
-            <h2 className="font-display font-bold text-lg">Order Summary</h2>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-display font-bold text-lg">Tray Summary</h2>
+              <span className="text-[11px] font-semibold text-primary">
+                {totalPlates} {totalPlates === 1 ? "plate" : "plates"} ·{" "}
+                {totalPortions} port.
+              </span>
+            </div>
 
-            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-              {items.map(({ menuItem, quantity }) => (
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+              {items.map((plate, idx) => (
                 <div
-                  key={menuItem.id}
-                  className="flex items-center justify-between text-xs gap-2"
+                  key={plate.id}
+                  className="text-xs border-b border-border/50 pb-2.5 last:border-b-0 space-y-1"
                 >
-                  <span className="text-muted-foreground truncate">
-                    {quantity}× {menuItem.name}
-                  </span>
-                  <span className="font-semibold whitespace-nowrap">
-                    {formatNaira(menuItem.price * quantity)}
-                  </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      {plate.isDrink ? `Drink #${idx + 1}` : `Plate #${idx + 1}`}:{" "}
+                      {plate.plateCount}× {plate.menuItem.name} (
+                      {plate.portions}{" "}
+                      {plate.portionLabel ??
+                        (plate.portions === 1 ? "portion" : "portions")}
+                      )
+                    </span>
+                    <span className="font-bold whitespace-nowrap">
+                      {formatNaira(plate.unitPlatePrice * plate.plateCount)}
+                    </span>
+                  </div>
+                  {plate.sides.length > 0 && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {plate.isDrink ? "Served: " : "Sides: "}
+                      {plate.sides
+                        .map((s) =>
+                          s.quantity > 1 ? `${s.quantity}× ${s.name}` : s.name
+                        )
+                        .join(", ")}
+                    </p>
+                  )}
+                  {plate.proteins.length > 0 && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Proteins:{" "}
+                      {plate.proteins
+                        .map((p) =>
+                          p.quantity > 1 ? `${p.quantity}× ${p.name}` : p.name
+                        )
+                        .join(", ")}
+                    </p>
+                  )}
+                  {plate.specialInstructions && (
+                    <p className="text-[11px] text-primary italic">
+                      Note: {plate.specialInstructions}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

@@ -1,22 +1,33 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, ShoppingBag } from "lucide-react";
+import { Search, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { FoodCard } from "@/components/FoodCard";
 import { DishDetailModal } from "@/components/DishDetailModal";
 import { Input } from "@/components/ui/input";
 import { useData } from "@/contexts/DataContext";
-import { useCart } from "@/contexts/CartContext";
+import { useCart, type PlateInput } from "@/contexts/CartContext";
+import { getDishPlateConfig } from "@/data/plateOptions";
 import { formatNaira } from "@/lib/utils";
 import type { MenuItem } from "@/types";
 
 export default function Menu() {
   const { categories, menuItems } = useData();
-  const { addItem, totalItems, total } = useCart();
+  const { addPlate, totalPlates, totalPortions, total } = useCart();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+
+  const handleSavePlate = (input: PlateInput) => {
+    addPlate(input);
+    const cfg = getDishPlateConfig(input.menuItem);
+    const plateWord =
+      input.plateCount === 1 ? cfg.plateUnitSingular : cfg.plateUnitPlural;
+    toast.success("Plate added to your tray! 🍽️", {
+      description: `${input.plateCount} ${plateWord} of ${input.menuItem.name} (${input.portions} ${input.portions === 1 ? cfg.portionSingular : cfg.portionPlural}) ready.`,
+    });
+  };
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -80,11 +91,16 @@ export default function Menu() {
       </div>
 
       {/* Menu Grid */}
-      <main className="container py-10 flex-1">
-        <div className="mb-6 flex items-baseline justify-between">
-          <h1 className="font-display font-bold text-2xl md:text-3xl">
-            Our Menu
-          </h1>
+      <main className="container py-10 pb-28 md:pb-20 flex-1">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h1 className="font-display font-bold text-2xl md:text-3xl">
+              Our Menu
+            </h1>
+            <p className="font-handwritten text-lg text-muted-foreground">
+              Tap any dish to choose portions, side dishes &amp; proteins
+            </p>
+          </div>
           <span className="text-xs text-muted-foreground">
             {filteredItems.length} dishes
           </span>
@@ -104,10 +120,6 @@ export default function Menu() {
                 key={item.id}
                 item={item}
                 onSelect={setSelectedItem}
-                onQuickAdd={(dish) => {
-                  addItem(dish, 1);
-                  toast.success(`Added ${dish.name} to cart`);
-                }}
               />
             ))}
           </div>
@@ -117,24 +129,19 @@ export default function Menu() {
       <DishDetailModal
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
-        onAddToCart={(item, qty, notes) => {
-          addItem(item, qty, notes || undefined);
-          toast.success("Added to cart! 🛒", {
-            description: `${qty}× ${item.name} has been added to your cart.`,
-          });
-        }}
+        onSavePlate={(input) => handleSavePlate(input)}
       />
 
-      {/* Mobile Sticky View Cart Bar */}
-      {totalItems > 0 && (
+      {/* Mobile Sticky View Tray Bar */}
+      {totalPlates > 0 && (
         <div className="fixed bottom-4 left-4 right-4 z-40 md:hidden">
           <Link
-            to="/cart"
+            to="/plate"
             className="flex items-center justify-between rounded-2xl bg-primary text-primary-foreground px-5 py-3.5 shadow-glow font-display font-bold text-sm"
           >
             <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4" />
-              View Cart ({totalItems})
+              <UtensilsCrossed className="w-4 h-4" />
+              {totalPlates} {totalPlates === 1 ? "Plate" : "Plates"} ({totalPortions} port.)
             </span>
             <span>{formatNaira(total)}</span>
           </Link>

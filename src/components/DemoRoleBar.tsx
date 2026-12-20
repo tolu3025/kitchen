@@ -20,7 +20,7 @@ export function DemoRoleBar() {
     : "Guest";
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className="fixed bottom-20 right-4 md:bottom-4 md:left-4 md:right-auto z-50">
       {open ? (
         <div className="w-72 rounded-2xl border border-border bg-card/95 backdrop-blur-md p-4 shadow-xl space-y-3">
           <div className="flex items-center justify-between">

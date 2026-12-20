@@ -100,12 +100,19 @@ export default function Orders() {
                   </div>
 
                   {order.order_items && order.order_items.length > 0 && (
-                    <div className="text-xs text-muted-foreground space-y-1">
+                    <div className="text-xs text-muted-foreground space-y-2">
                       {order.order_items.map((item) => (
-                        <p key={item.id}>
-                          {item.quantity}× {item.name} —{" "}
-                          {formatNaira(item.unit_price * item.quantity)}
-                        </p>
+                        <div key={item.id} className="space-y-0.5">
+                          <p className="font-semibold text-foreground">
+                            {item.quantity}× {item.name} —{" "}
+                            {formatNaira(item.unit_price * item.quantity)}
+                          </p>
+                          {item.special_instructions && (
+                            <p className="text-[11px] text-muted-foreground pl-3">
+                              {item.special_instructions}
+                            </p>
+                          )}
+                        </div>
                       ))}
                     </div>
                   )}

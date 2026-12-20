@@ -14,21 +14,27 @@ import { FoodCard } from "@/components/FoodCard";
 import { DishDetailModal } from "@/components/DishDetailModal";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/contexts/DataContext";
-import { useCart } from "@/contexts/CartContext";
+import { useCart, type PlateInput } from "@/contexts/CartContext";
+import { getDishPlateConfig } from "@/data/plateOptions";
 import type { MenuItem } from "@/types";
 
 export default function Home() {
   const { menuItems } = useData();
-  const { addItem } = useCart();
+  const { addPlate } = useCart();
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
 
   const featuredItems = menuItems
     .filter((i) => i.is_featured && i.is_available)
     .slice(0, 4);
 
-  const handleQuickAdd = (item: MenuItem) => {
-    addItem(item, 1);
-    toast.success(`Added ${item.name} to cart`);
+  const handleSavePlate = (input: PlateInput) => {
+    addPlate(input);
+    const cfg = getDishPlateConfig(input.menuItem);
+    const plateWord =
+      input.plateCount === 1 ? cfg.plateUnitSingular : cfg.plateUnitPlural;
+    toast.success("Plate added to your tray! 🍽️", {
+      description: `${input.plateCount} ${plateWord} of ${input.menuItem.name} (${input.portions} ${input.portions === 1 ? cfg.portionSingular : cfg.portionPlural}) ready.`,
+    });
   };
 
   return (
@@ -133,7 +139,6 @@ export default function Home() {
                 key={item.id}
                 item={item}
                 onSelect={setSelectedItem}
-                onQuickAdd={handleQuickAdd}
               />
             ))}
           </div>
@@ -202,10 +207,7 @@ export default function Home() {
       <DishDetailModal
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
-        onAddToCart={(item, qty, notes) => {
-          addItem(item, qty, notes || undefined);
-          toast.success(`Added ${qty}× ${item.name} to cart`);
-        }}
+        onSavePlate={(input) => handleSavePlate(input)}
       />
     </div>
   );

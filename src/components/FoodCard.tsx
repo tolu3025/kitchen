@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { Clock, Minus, Plus, ShoppingBag, Sparkles } from "lucide-react";
+import { Clock, Plus, Sparkles, UtensilsCrossed } from "lucide-react";
 import type { MenuItem } from "@/types";
+import { getDishPlateConfig } from "@/data/plateOptions";
 import { formatNaira } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,13 +10,31 @@ import { useCart } from "@/contexts/CartContext";
 interface FoodCardProps {
   item: MenuItem;
   onSelect: (item: MenuItem) => void;
-  onQuickAdd: (item: MenuItem) => void;
+  onQuickAdd?: (item: MenuItem) => void;
 }
 
-export function FoodCard({ item, onSelect, onQuickAdd }: FoodCardProps) {
-  const { items, updateQuantity } = useCart();
-  const cartEntry = items.find((i) => i.menuItem.id === item.id);
-  const inCartQty = cartEntry?.quantity ?? 0;
+export function FoodCard({ item, onSelect }: FoodCardProps) {
+  const { items } = useCart();
+  const config = getDishPlateConfig(item);
+
+  const matchingPlates = items.filter((i) => i.menuItem.id === item.id);
+  const plateCount = matchingPlates.reduce((sum, i) => sum + i.plateCount, 0);
+  const portionTotal = matchingPlates.reduce(
+    (sum, i) => sum + i.portions * i.plateCount,
+    0
+  );
+
+  const pairHint = config.isDrink
+    ? "Chilled · Ice · Garnish options"
+    : [
+        config.sides
+          .slice(0, 2)
+          .map((s) => s.name.split(" (")[0])
+          .join(", "),
+        config.proteins.length > 0 ? `+ ${config.proteins.length} proteins` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
 
   return (
     <div
@@ -35,13 +54,27 @@ export function FoodCard({ item, onSelect, onQuickAdd }: FoodCardProps) {
             Featured
           </Badge>
         )}
+        {plateCount > 0 && (
+          <Badge className="absolute left-3 bottom-3 gap-1 bg-accent text-accent-foreground shadow-md text-[11px]">
+            {portionTotal}{" "}
+            {portionTotal === 1 ? config.portionSingular : config.portionPlural}{" "}
+            · {plateCount}{" "}
+            {plateCount === 1
+              ? config.plateUnitSingular
+              : config.plateUnitPlural}
+          </Badge>
+        )}
         <Button
           size="icon"
           onClick={(e) => {
             e.stopPropagation();
-            onQuickAdd(item);
+            onSelect(item);
           }}
-          aria-label={`Quick add ${item.name} to cart`}
+          aria-label={
+            config.isDrink
+              ? `Order ${item.name}`
+              : `Build plate with ${item.name}`
+          }
           className="absolute right-3 bottom-3 rounded-full shadow-lg h-10 w-10"
         >
           <Plus className="w-5 h-5" />
@@ -57,18 +90,31 @@ export function FoodCard({ item, onSelect, onQuickAdd }: FoodCardProps) {
           >
             {item.name}
           </Link>
-          <span className="font-display font-bold text-primary text-base whitespace-nowrap">
-            {formatNaira(item.price)}
-          </span>
+          <div className="text-right shrink-0">
+            <span className="font-display font-bold text-primary text-base whitespace-nowrap block leading-none">
+              {formatNaira(item.price)}
+            </span>
+            <span className="text-[10px] text-muted-foreground">
+              per {config.portionSingular}
+            </span>
+          </div>
         </div>
 
         <p className="font-handwritten text-base text-muted-foreground line-clamp-2 min-h-[2.5rem] leading-snug flex-1">
           {item.description}
         </p>
 
+        {/* Smart Pairing Hint */}
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-2.5 py-1.5 min-w-0">
+          <span className="shrink-0 leading-none">
+            {config.isDrink ? "🧊" : "🍽️"}
+          </span>
+          <span className="truncate leading-tight">{pairHint}</span>
+        </div>
+
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1">
-            {item.tags.slice(0, 3).map((tag) => (
+            {item.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
                 className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
@@ -91,38 +137,18 @@ export function FoodCard({ item, onSelect, onQuickAdd }: FoodCardProps) {
             <Link to={`/menu/${item.id}`}>Details</Link>
           </Button>
 
-          {inCartQty > 0 ? (
-            <div className="flex-1 flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-1.5 h-9">
-              <button
-                type="button"
-                onClick={() => updateQuantity(item.id, inCartQty - 1)}
-                className="p-1.5 text-primary hover:bg-primary/15 rounded-md"
-                aria-label={`Remove one ${item.name}`}
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-xs font-display font-bold text-primary">
-                {inCartQty} in cart
-              </span>
-              <button
-                type="button"
-                onClick={() => onQuickAdd(item)}
-                className="p-1.5 text-primary hover:bg-primary/15 rounded-md"
-                aria-label={`Add one more ${item.name}`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <Button
-              size="sm"
-              className="flex-1"
-              onClick={() => onQuickAdd(item)}
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              Add to Cart
-            </Button>
-          )}
+          <Button
+            size="sm"
+            className="flex-1"
+            onClick={() => onSelect(item)}
+          >
+            <UtensilsCrossed className="w-3.5 h-3.5" />
+            {plateCount > 0
+              ? `Another ${config.plateUnitSingular}`
+              : config.isDrink
+              ? "Order Drink"
+              : "Build Plate"}
+          </Button>
         </div>
       </div>
     </div>

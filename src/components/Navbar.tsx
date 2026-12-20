@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ShoppingBag,
   UtensilsCrossed,
   LogOut,
   User,
@@ -17,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export function Navbar() {
-  const { totalItems } = useCart();
+  const { totalPlates } = useCart();
   const { user, roles, isAdmin, isDriver, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -109,13 +108,14 @@ export function Navbar() {
             variant="outline"
             size="icon"
             className="relative rounded-xl"
-            onClick={() => navigate("/cart")}
-            aria-label="Open Cart"
+            onClick={() => navigate("/plate")}
+            aria-label="Your Plates & Tray"
+            title="Your Plates & Tray"
           >
-            <ShoppingBag className="w-5 h-5" />
-            {totalItems > 0 && (
+            <UtensilsCrossed className="w-5 h-5" />
+            {totalPlates > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shadow">
-                {totalItems}
+                {totalPlates}
               </span>
             )}
           </Button>

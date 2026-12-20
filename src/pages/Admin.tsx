@@ -225,18 +225,22 @@ export default function Admin() {
                       </div>
 
                       {order.order_items && order.order_items.length > 0 && (
-                        <div className="rounded-xl bg-secondary/50 px-3.5 py-2.5 text-xs space-y-1">
+                        <div className="rounded-xl bg-secondary/50 px-3.5 py-2.5 text-xs space-y-2">
                           {order.order_items.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex justify-between gap-2"
-                            >
-                              <span>
-                                {item.quantity}× {item.name}
-                              </span>
-                              <span className="font-semibold">
-                                {formatNaira(item.unit_price * item.quantity)}
-                              </span>
+                            <div key={item.id} className="space-y-0.5">
+                              <div className="flex justify-between gap-2">
+                                <span className="font-semibold">
+                                  {item.quantity}× {item.name}
+                                </span>
+                                <span className="font-semibold">
+                                  {formatNaira(item.unit_price * item.quantity)}
+                                </span>
+                              </div>
+                              {item.special_instructions && (
+                                <p className="text-[11px] text-muted-foreground pl-2">
+                                  {item.special_instructions}
+                                </p>
+                              )}
                             </div>
                           ))}
                         </div>
